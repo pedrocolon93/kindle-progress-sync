@@ -160,6 +160,12 @@ function renderDashboardHtml() {
   details { margin-top: 6px; }
   summary { cursor: pointer; font-size: 12px; color: var(--blue); }
   a { color: var(--blue); }
+  .live-banner { display: none; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: #1db95418; border: 1px solid #1db95466; margin-bottom: 14px; font-size: 13px; }
+  .live-banner.active { display: flex; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; flex-shrink: 0; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+  .live-bar { flex: 0 0 140px; height: 7px; background: #21262d; border-radius: 99px; overflow: hidden; }
+  .live-bar > div { height: 100%; background: var(--accent); transition: width 0.3s ease; }
   @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -181,6 +187,11 @@ function renderDashboardHtml() {
       <button id="matchAllBtn" onclick="triggerMatchAll()">✨ AI Match Unmatched</button>
     </div>
   </header>
+  <div class="live-banner" id="liveBanner">
+    <span class="dot"></span>
+    <span id="liveBannerText" style="flex:1"></span>
+    <div class="live-bar"><div id="liveBannerFill" style="width:0%"></div></div>
+  </div>
   <div class="muted" id="syncMsg" style="min-height:18px;margin-bottom:8px"></div>
 
   <div class="grid">
@@ -351,11 +362,26 @@ async function load() {
   document.getElementById('orWeb').checked = Boolean(status.openrouterWebSearch);
   document.getElementById('syncBtn').disabled = status.syncing;
   document.getElementById('matchAllBtn').disabled = status.matchingAll || !status.openrouterConfigured;
-  if (status.liveStatus) {
-    document.getElementById('syncMsg').textContent = status.liveStatus;
-  }
-  if (status.syncing || status.matchingAll) {
+
+  const banner = document.getElementById('liveBanner');
+  const bannerText = document.getElementById('liveBannerText');
+  const bannerFill = document.getElementById('liveBannerFill');
+  const live = status.liveStatus || {};
+  const running = status.syncing || status.matchingAll;
+
+  if (running) {
+    banner.classList.add('active');
+    const prog = live.progress;
+    const pct = prog && prog.total > 0 ? Math.round((prog.current / prog.total) * 100) : 15;
+    bannerText.textContent = live.text || 'Working in background...';
+    bannerFill.style.width = pct + '%';
+    document.getElementById('syncMsg').textContent = '';
     setTimeout(load, 2500);
+  } else {
+    banner.classList.remove('active');
+    if (live.lastSummary) {
+      document.getElementById('syncMsg').textContent = live.lastSummary;
+    }
   }
 
   const doneThreshold = status.finishedThreshold || 98;

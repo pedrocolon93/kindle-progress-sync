@@ -25,6 +25,8 @@ import {
 let syncInProgress = false;
 let matchAllInProgress = false;
 let liveStatusText = '';
+let liveProgress = null; // { phase, current, total, startedAt }
+let lastRunSummary = '';
 
 export function isSyncing() {
   return syncInProgress;
@@ -35,7 +37,11 @@ export function isMatchingAll() {
 }
 
 export function getLiveStatus() {
-  return liveStatusText;
+  return {
+    text: liveStatusText,
+    progress: liveProgress,
+    lastSummary: lastRunSummary,
+  };
 }
 
 /**
@@ -114,7 +120,9 @@ export async function aiMatchAllUnmatched({ includeUnopened = false } = {}) {
   }
 
   matchAllInProgress = true;
+  const startedAt = new Date().toISOString();
   liveStatusText = 'Finding unmatched books...';
+  liveProgress = { phase: 'ai-match', current: 0, total: 0, startedAt };
   const goodreads = new GoodreadsClient();
   const storygraph = new StoryGraphClient();
   const grEnabled = goodreads.isConfigured();
@@ -135,10 +143,13 @@ export async function aiMatchAllUnmatched({ includeUnopened = false } = {}) {
       return needsGr || needsSg || looksMessy(b);
     });
 
+    liveProgress = { phase: 'ai-match', current: 0, total: unmatched.length, startedAt };
+
     // Batch into chunks of 15 per single OpenRouter call
     for (let offset = 0; offset < unmatched.length; offset += 15) {
       const batch = unmatched.slice(offset, offset + 15);
       liveStatusText = `AI batch resolving ${batch.length} book(s) (${offset + 1}-${offset + batch.length} of ${unmatched.length})...`;
+      liveProgress = { phase: 'ai-match', current: offset, total: unmatched.length, startedAt };
       let results = [];
       try {
         results = await resolveBooksBatchWithAI(batch);
@@ -151,6 +162,7 @@ export async function aiMatchAllUnmatched({ includeUnopened = false } = {}) {
       const byAsin = new Map(results.map((r) => [r.asin, r]));
       for (const book of batch) {
         summary.checked++;
+        liveProgress = { phase: 'ai-match', current: summary.checked, total: unmatched.length, startedAt };
         const resolved = byAsin.get(book.asin);
         if (resolved && resolved.title) {
           updateBookHeader(book.asin, {
@@ -199,17 +211,14 @@ export async function aiMatchAllUnmatched({ includeUnopened = false } = {}) {
       }
     }
 
-    logSync(
-      null,
-      'openrouter',
-      'match_all',
-      summary.errors.length ? 'partial' : 'ok',
-      `checked=${summary.checked} resolved=${summary.resolved} gr=${summary.matchedGr} sg=${summary.matchedSg}`
-    );
+    const detail = `checked=${summary.checked} resolved=${summary.resolved} gr=${summary.matchedGr} sg=${summary.matchedSg}`;
+    logSync(null, 'openrouter', 'match_all', summary.errors.length ? 'partial' : 'ok', detail);
+    lastRunSummary = `AI Match finished (${new Date().toLocaleTimeString()}): ${detail}`;
     return summary;
   } finally {
     matchAllInProgress = false;
     liveStatusText = '';
+    liveProgress = null;
   }
 }
 
@@ -231,6 +240,8 @@ export async function runSync({ dryRun = false, maxBooks = config.maxBooksPerPol
     syncedStoryGraph: 0,
     errors: [],
   };
+  liveStatusText = 'Fetching Kindle library metadata...';
+  liveProgress = { phase: 'sync', current: 0, total: 0, startedAt: summary.startedAt };
 
   try {
     const kindle = new KindleClient();
@@ -257,6 +268,7 @@ export async function runSync({ dryRun = false, maxBooks = config.maxBooksPerPol
         if (existing?.ignored) continue;
 
         liveStatusText = `Syncing ${idx + 1}/${toPoll.length}: ${existing?.title || item.title}`;
+        liveProgress = { phase: 'sync', current: idx + 1, total: toPoll.length, startedAt: summary.startedAt };
 
         // Polite jitter between Kindle sidecar requests (1.2s - 2.8s) to avoid triggering Amazon rate limits
         if (idx > 0) await sleepJitter(1200, 2800);
@@ -458,16 +470,13 @@ export async function runSync({ dryRun = false, maxBooks = config.maxBooksPerPol
     }
 
     summary.finishedAt = new Date().toISOString();
-    logSync(
-      null,
-      'system',
-      'poll',
-      summary.errors.length ? 'partial' : 'ok',
-      `polled=${summary.polledCount} kindleUpdated=${summary.updatedKindle} gr=${summary.syncedGoodreads} sg=${summary.syncedStoryGraph}`
-    );
+    const detail = `polled=${summary.polledCount} kindleUpdated=${summary.updatedKindle} gr=${summary.syncedGoodreads} sg=${summary.syncedStoryGraph}`;
+    logSync(null, 'system', 'poll', summary.errors.length ? 'partial' : 'ok', detail);
+    lastRunSummary = `Sync finished (${new Date().toLocaleTimeString()}): ${detail}`;
     return summary;
   } finally {
     syncInProgress = false;
     liveStatusText = '';
+    liveProgress = null;
   }
 }
