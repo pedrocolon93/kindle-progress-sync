@@ -160,12 +160,15 @@ function renderDashboardHtml() {
   details { margin-top: 6px; }
   summary { cursor: pointer; font-size: 12px; color: var(--blue); }
   a { color: var(--blue); }
-  .live-banner { display: none; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: #1db95418; border: 1px solid #1db95466; margin-bottom: 14px; font-size: 13px; }
+  .live-banner { display: none; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; background: #1db95418; border: 1px solid #1db95466; margin-bottom: 10px; font-size: 13px; }
+  .live-banner.ai { background: #58a6ff18; border-color: #58a6ff66; }
   .live-banner.active { display: flex; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; flex-shrink: 0; }
+  .live-banner.ai .dot { background: var(--blue); }
   @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
-  .live-bar { flex: 0 0 140px; height: 7px; background: #21262d; border-radius: 99px; overflow: hidden; }
+  .live-bar { flex: 0 0 150px; height: 7px; background: #21262d; border-radius: 99px; overflow: hidden; }
   .live-bar > div { height: 100%; background: var(--accent); transition: width 0.3s ease; }
+  .live-banner.ai .live-bar > div { background: var(--blue); }
   @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -187,10 +190,17 @@ function renderDashboardHtml() {
       <button id="matchAllBtn" onclick="triggerMatchAll()">✨ AI Match Unmatched</button>
     </div>
   </header>
-  <div class="live-banner" id="liveBanner">
+  <div class="live-banner" id="syncBanner">
     <span class="dot"></span>
-    <span id="liveBannerText" style="flex:1"></span>
-    <div class="live-bar"><div id="liveBannerFill" style="width:0%"></div></div>
+    <span id="syncBannerText" style="flex:1"></span>
+    <span class="muted" id="syncBannerPct" style="min-width:34px;text-align:right"></span>
+    <div class="live-bar"><div id="syncBannerFill" style="width:0%"></div></div>
+  </div>
+  <div class="live-banner ai" id="matchBanner">
+    <span class="dot"></span>
+    <span id="matchBannerText" style="flex:1"></span>
+    <span class="muted" id="matchBannerPct" style="min-width:34px;text-align:right"></span>
+    <div class="live-bar"><div id="matchBannerFill" style="width:0%"></div></div>
   </div>
   <div class="muted" id="syncMsg" style="min-height:18px;margin-bottom:8px"></div>
 
@@ -363,25 +373,32 @@ async function load() {
   document.getElementById('syncBtn').disabled = status.syncing;
   document.getElementById('matchAllBtn').disabled = status.matchingAll || !status.openrouterConfigured;
 
-  const banner = document.getElementById('liveBanner');
-  const bannerText = document.getElementById('liveBannerText');
-  const bannerFill = document.getElementById('liveBannerFill');
   const live = status.liveStatus || {};
-  const running = status.syncing || status.matchingAll;
+  const syncJob = live.sync || {};
+  const matchJob = live.match || {};
 
-  if (running) {
-    banner.classList.add('active');
-    const prog = live.progress;
-    const pct = prog && prog.total > 0 ? Math.round((prog.current / prog.total) * 100) : 15;
-    bannerText.textContent = live.text || 'Working in background...';
-    bannerFill.style.width = pct + '%';
-    document.getElementById('syncMsg').textContent = '';
-    setTimeout(load, 2500);
-  } else {
-    banner.classList.remove('active');
-    if (live.lastSummary) {
-      document.getElementById('syncMsg').textContent = live.lastSummary;
+  function renderBanner(prefix, job, fallbackLabel) {
+    const el = document.getElementById(prefix + 'Banner');
+    if (job.active) {
+      el.classList.add('active');
+      const pct = job.total > 0 ? Math.round((job.current / job.total) * 100) : 10;
+      document.getElementById(prefix + 'BannerText').textContent = job.text || fallbackLabel;
+      document.getElementById(prefix + 'BannerPct').textContent = job.total > 0 ? pct + '%' : '';
+      document.getElementById(prefix + 'BannerFill').style.width = pct + '%';
+    } else {
+      el.classList.remove('active');
     }
+  }
+
+  renderBanner('sync', syncJob, 'Syncing in background...');
+  renderBanner('match', matchJob, 'Running AI Match in background...');
+
+  const summaries = [syncJob.lastSummary, matchJob.lastSummary].filter(Boolean);
+  if (summaries.length) {
+    document.getElementById('syncMsg').textContent = summaries.join('  ·  ');
+  }
+  if (status.syncing || status.matchingAll) {
+    setTimeout(load, 2500);
   }
 
   const doneThreshold = status.finishedThreshold || 98;
