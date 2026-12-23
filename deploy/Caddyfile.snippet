@@ -1,7 +1,11 @@
-# Add to your Caddyfile on Ubuntu-Fintech-1 and reload Caddy:
-#   sudo systemctl reload caddy
-# Also add an A record in Lightsail DNS for `kindle.pedroacolon.com` pointing to Ubuntu-Fintech-1.
+# Example Caddyfile block (with optional forward_auth or built-in DASHBOARD_PASSWORD).
+# Replace kindle.example.com with your domain.
 
-kindle.pedroacolon.com {
-    reverse_proxy 127.0.0.1:8787
+kindle.example.com {
+	handle /health {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8787
+	}
 }

@@ -141,7 +141,7 @@ function renderDashboardHtml() {
   .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin: 18px 0; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
   .muted { color: var(--muted); font-size: 12px; }
-  input[type=text], input[type=password], input[type=email], textarea {
+  input:not([type=checkbox]), textarea {
     width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
     background: var(--bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
   }

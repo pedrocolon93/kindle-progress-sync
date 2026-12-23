@@ -57,7 +57,8 @@ export function parseMobiHeader(buf) {
     }
   }
 
-  const rawAuthor = exthAuthor && exthAuthor.toLowerCase() !== 'pedro' ? exthAuthor : '';
+  const ignoredAuthor = (process.env.IGNORE_AUTHOR || '').trim().toLowerCase();
+  const rawAuthor = exthAuthor && exthAuthor.toLowerCase() !== ignoredAuthor ? exthAuthor : '';
   const guessed = exthTitle ? guessTitleAndAuthor(exthTitle, rawAuthor) : null;
 
   return {
@@ -202,7 +203,8 @@ export function guessTitleAndAuthor(rawTitle, rawAuthor = '') {
   const cleaned = cleanBookTitle(rawTitle);
   const parts = cleaned.split(/\s+-\s+/).map((p) => p.trim()).filter(Boolean);
   let title = cleaned;
-  let author = rawAuthor && rawAuthor.toLowerCase() !== 'pedro' ? rawAuthor : '';
+  const ignoredAuthor = (process.env.IGNORE_AUTHOR || '').trim().toLowerCase();
+  let author = rawAuthor && rawAuthor.toLowerCase() !== ignoredAuthor ? rawAuthor : '';
 
   if (parts.length >= 2) {
     // Handle "Last, First - Series - Title" or "Title - Author"

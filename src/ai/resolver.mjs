@@ -129,7 +129,7 @@ async function callOpenRouter(apiKey, model, messages, { maxTokens = 500, webSea
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://kindle.pedroacolon.com',
+          'HTTP-Referer': 'https://github.com/pedrocolon93/kindle-progress-sync',
           'X-Title': 'Kindle Progress Sync',
         },
         body: JSON.stringify({
@@ -286,7 +286,7 @@ export async function testOpenRouter() {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://kindle.pedroacolon.com',
+        'HTTP-Referer': 'https://github.com/pedrocolon93/kindle-progress-sync',
         'X-Title': 'Kindle Progress Sync',
       },
       body: JSON.stringify({
