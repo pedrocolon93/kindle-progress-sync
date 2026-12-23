@@ -142,9 +142,9 @@ export async function aiMatchAllUnmatched({ includeUnopened = false } = {}) {
 
     matchState = { ...matchState, current: 0, total: unmatched.length };
 
-    // Batch into chunks of 15 per single OpenRouter call
-    for (let offset = 0; offset < unmatched.length; offset += 15) {
-      const batch = unmatched.slice(offset, offset + 15);
+    // Batch into chunks of 5 per OpenRouter call so free models stay fast & update progress frequently
+    for (let offset = 0; offset < unmatched.length; offset += 5) {
+      const batch = unmatched.slice(offset, offset + 5);
       matchState = {
         ...matchState,
         text: `AI batch resolving ${batch.length} book(s) (${offset + 1}-${offset + batch.length} of ${unmatched.length})...`,

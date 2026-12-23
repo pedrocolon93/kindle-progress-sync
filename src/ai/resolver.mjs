@@ -111,7 +111,7 @@ async function searchPublicBookCatalogs(query) {
   return candidates.slice(0, 8);
 }
 
-async function callOpenRouter(apiKey, model, messages, { maxTokens = 500, webSearch = false } = {}) {
+async function callOpenRouter(apiKey, model, messages, { maxTokens = 500, webSearch = false, timeoutMs = 25000 } = {}) {
   const rawAttempts = [
     webSearch && !model.endsWith(':online') ? `${model}:online` : model,
     model,
@@ -125,7 +125,7 @@ async function callOpenRouter(apiKey, model, messages, { maxTokens = 500, webSea
     try {
       const res = await fetch(OPENROUTER_URL, {
         method: 'POST',
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(timeoutMs),
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
@@ -226,18 +226,19 @@ export async function resolveBooksBatchWithAI(books) {
   }
   if (!books.length) return [];
 
-  const enriched = [];
-  for (const b of books) {
-    const candidates = await searchPublicBookCatalogs(b.raw_title || b.title).catch(() => []);
-    enriched.push({
-      asin: b.asin,
-      raw_filename: b.raw_title,
-      current_title: b.title,
-      current_author: b.author,
-      current_isbn: b.isbn || null,
-      catalog_candidates: candidates.slice(0, 4),
-    });
-  }
+  const enriched = await Promise.all(
+    books.map(async (b) => {
+      const candidates = await searchPublicBookCatalogs(b.raw_title || b.title).catch(() => []);
+      return {
+        asin: b.asin,
+        raw_filename: b.raw_title,
+        current_title: b.title,
+        current_author: b.author,
+        current_isbn: b.isbn || null,
+        catalog_candidates: candidates.slice(0, 3),
+      };
+    })
+  );
 
   const systemPrompt = `You identify books from messy ebook filenames (like "_OceanofPDF.com_...", "Author_-_Series_-_Title", or inverted articles like "Court_of_Splintered_Harmony_A").
 Return ONLY a valid JSON array where each element has:
@@ -254,7 +255,8 @@ Do not wrap in markdown fences or add extra text.`;
       { role: 'system', content: systemPrompt },
       { role: 'user', content: JSON.stringify(enriched) },
     ],
-    { maxTokens: 4096, webSearch }
+    // Skip :online on batch calls (already grounded with Open Library + Google Books) so it stays fast
+    { maxTokens: 3000, webSearch: false, timeoutMs: 40000 }
   );
 
   const arrMatch = content.match(/\[[\s\S]*\]/);
