@@ -1,0 +1,16 @@
+{
+  "name": "kindle-progress-sync",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Cloud-only sync server for Kindle personal documents (PDOC) reading progress to Goodreads and The StoryGraph",
+  "scripts": {
+    "start": "node src/cli.mjs serve",
+    "sync": "node src/cli.mjs sync",
+    "register": "node src/cli.mjs register --open",
+    "deregister": "node src/cli.mjs deregister",
+    "books": "node src/cli.mjs books"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

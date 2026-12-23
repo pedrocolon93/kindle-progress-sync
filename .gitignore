@@ -1,0 +1,5 @@
+device.json
+data/
+.env
+*.env
+node_modules/

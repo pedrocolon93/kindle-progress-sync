@@ -1,0 +1,20 @@
+services:
+  kindle-progress-sync:
+    build: .
+    container_name: kindle-progress-sync
+    restart: unless-stopped
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8787
+      - POLL_INTERVAL_MINUTES=30
+      - MAX_BOOKS_PER_POLL=40
+      - FINISHED_THRESHOLD=98
+      - OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
+    volumes:
+      - ./data:/app/data
+    networks:
+      - agentmem_default
+
+networks:
+  agentmem_default:
+    external: true
